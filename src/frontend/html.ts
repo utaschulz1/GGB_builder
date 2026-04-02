@@ -70,9 +70,12 @@ h2 { font-size: 1rem; font-weight: 600; color: var(--muted); text-transform: upp
 .drop-zone:hover, .drop-zone.drag-over { border-color: var(--accent); color: var(--text); }
 .drop-zone input[type=file] { display: none; }
 .thumb-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.thumb-wrap { position: relative; aspect-ratio: 1; border-radius: 4px; overflow: hidden; background: var(--surface); border: 1px solid var(--border); cursor: grab; }
+.thumb-wrap { position: relative; aspect-ratio: 1; border-radius: 4px; overflow: hidden; background: var(--surface); border: 1px solid var(--border); }
 .thumb-wrap img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .thumb-wrap .remove-btn { position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,0.7); color: #fff; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 12px; line-height: 1; padding: 0; display: flex; align-items: center; justify-content: center; }
+.thumb-wrap .move-btn { position: absolute; bottom: 2px; background: rgba(0,0,0,0.7); color: #fff; border: none; border-radius: 4px; width: 24px; height: 20px; font-size: 12px; line-height: 1; padding: 0; display: flex; align-items: center; justify-content: center; }
+.thumb-wrap .move-btn.left { left: 2px; }
+.thumb-wrap .move-btn.right { right: 2px; }
 .hero-preview { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); }
 .grid-preview { width: 100%; border-radius: var(--radius); border: 1px solid var(--border); }
 .note { font-size: 0.82rem; color: var(--muted); line-height: 1.4; }
@@ -150,7 +153,7 @@ h2 { font-size: 1rem; font-weight: 600; color: var(--muted); text-transform: upp
   <img class="hero-preview" id="hero-preview" style="display:none">
 
   <h2>Step photos</h2>
-  <p class="note">Add 4–8 photos. Drag to reorder — grid order = step order.</p>
+  <p class="note">Add 1–4 or 6–9 photos (5 not allowed, max 9). Use ← → to reorder — grid order = step order.</p>
   <div class="drop-zone" id="steps-drop">
     <input type="file" id="steps-files" accept="image/*" multiple>
     Tap to add step photos
@@ -397,9 +400,15 @@ stepsFilesInput.addEventListener('change', e => handleStepFiles(e.target.files))
 
 function handleStepFiles(files) {
   for (const file of files) {
+    if (state.stepFiles.length >= 9) { alert('Maximum 9 step photos.'); break; }
     const reader = new FileReader();
     reader.onload = e => {
       state.stepFiles.push({ file, dataUrl: e.target.result });
+      if (state.stepFiles.length === 5) {
+        state.stepFiles.pop();
+        alert('5 photos is not allowed. Add one more or remove one.');
+        return;
+      }
       renderThumbs();
       checkUploadReady();
       drawGrid();
@@ -408,48 +417,55 @@ function handleStepFiles(files) {
   }
 }
 
+function moveStep(i, dir) {
+  const j = i + dir;
+  if (j < 0 || j >= state.stepFiles.length) return;
+  const tmp = state.stepFiles[i];
+  state.stepFiles[i] = state.stepFiles[j];
+  state.stepFiles[j] = tmp;
+  renderThumbs();
+  drawGrid();
+}
+
 function renderThumbs() {
   const grid = document.getElementById('steps-thumbs');
   grid.innerHTML = '';
   state.stepFiles.forEach((item, i) => {
     const wrap = document.createElement('div');
     wrap.className = 'thumb-wrap';
-    wrap.draggable = true;
-    wrap.dataset.index = i;
     const img = document.createElement('img');
     img.src = item.dataUrl;
-    const btn = document.createElement('button');
-    btn.className = 'remove-btn';
-    btn.textContent = '×';
-    btn.addEventListener('click', e => { e.stopPropagation(); state.stepFiles.splice(i, 1); renderThumbs(); drawGrid(); checkUploadReady(); });
+    const removeBtn = document.createElement('button');
+    removeBtn.className = 'remove-btn';
+    removeBtn.textContent = '×';
+    removeBtn.addEventListener('click', e => { e.stopPropagation(); state.stepFiles.splice(i, 1); renderThumbs(); drawGrid(); checkUploadReady(); });
     wrap.appendChild(img);
-    wrap.appendChild(btn);
+    wrap.appendChild(removeBtn);
+    if (i > 0) {
+      const leftBtn = document.createElement('button');
+      leftBtn.className = 'move-btn left';
+      leftBtn.textContent = '←';
+      leftBtn.addEventListener('click', e => { e.stopPropagation(); moveStep(i, -1); });
+      wrap.appendChild(leftBtn);
+    }
+    if (i < state.stepFiles.length - 1) {
+      const rightBtn = document.createElement('button');
+      rightBtn.className = 'move-btn right';
+      rightBtn.textContent = '→';
+      rightBtn.addEventListener('click', e => { e.stopPropagation(); moveStep(i, 1); });
+      wrap.appendChild(rightBtn);
+    }
     grid.appendChild(wrap);
   });
-  setupDrag();
 }
 
-// Drag-to-reorder thumbnails
-let dragSrc = null;
-function setupDrag() {
-  document.querySelectorAll('.thumb-wrap').forEach(el => {
-    el.addEventListener('dragstart', () => { dragSrc = +el.dataset.index; });
-    el.addEventListener('dragover', e => { e.preventDefault(); });
-    el.addEventListener('drop', e => {
-      e.preventDefault();
-      const dst = +el.dataset.index;
-      if (dragSrc !== null && dragSrc !== dst) {
-        const tmp = state.stepFiles[dragSrc];
-        state.stepFiles.splice(dragSrc, 1);
-        state.stepFiles.splice(dst, 0, tmp);
-        renderThumbs();
-        drawGrid();
-      }
-    });
-  });
-}
 
 // ── Canvas grid composition ───────────────────────────────────────────────────
+const GRID_LAYOUT = {
+  1: [1], 2: [2], 3: [3], 4: [4],
+  6: [3,3], 7: [4,3], 8: [4,4], 9: [3,3,3],
+};
+
 function drawGrid() {
   const items = state.stepFiles;
   if (items.length < 1) {
@@ -458,36 +474,40 @@ function drawGrid() {
     return;
   }
   const n = items.length;
-  const cols = n <= 4 ? n : 4;
-  const rows = Math.ceil(n / cols);
+  const rowWidths = GRID_LAYOUT[n];
+  if (!rowWidths) return; // e.g. 5 photos — blocked by handleStepFiles
+  const maxCols = Math.max(...rowWidths);
   const cell = 300; // px per cell
   const canvas = document.getElementById('grid-canvas');
-  canvas.width = cols * cell;
-  canvas.height = rows * cell;
+  canvas.width = maxCols * cell;
+  canvas.height = rowWidths.length * cell;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   let loaded = 0;
-  items.forEach((item, idx) => {
-    const img = new Image();
-    img.onload = () => {
-      // Centre-crop to square
-      const s = Math.min(img.width, img.height);
-      const sx = (img.width - s) / 2;
-      const sy = (img.height - s) / 2;
-      const col = idx % cols;
-      const row = Math.floor(idx / cols);
-      ctx.drawImage(img, sx, sy, s, s, col * cell, row * cell, cell, cell);
-      loaded++;
-      if (loaded === items.length) {
-        const preview = document.getElementById('grid-preview');
-        preview.src = canvas.toDataURL('image/jpeg', 0.9);
-        preview.style.display = 'block';
-        document.getElementById('grid-status').textContent = cols + '×' + rows + ' grid, ' + n + ' photos';
-      }
-    };
-    img.src = item.dataUrl;
+  let photoIndex = 0;
+  rowWidths.forEach((colCount, rowIdx) => {
+    for (let colIdx = 0; colIdx < colCount; colIdx++) {
+      const idx = photoIndex++;
+      const item = items[idx];
+      const img = new Image();
+      img.onload = () => {
+        // Centre-crop to square
+        const s = Math.min(img.width, img.height);
+        const sx = (img.width - s) / 2;
+        const sy = (img.height - s) / 2;
+        ctx.drawImage(img, sx, sy, s, s, colIdx * cell, rowIdx * cell, cell, cell);
+        loaded++;
+        if (loaded === items.length) {
+          const preview = document.getElementById('grid-preview');
+          preview.src = canvas.toDataURL('image/jpeg', 0.9);
+          preview.style.display = 'block';
+          document.getElementById('grid-status').textContent = rowWidths.join('+') + ' grid, ' + n + ' photos';
+        }
+      };
+      img.src = item.dataUrl;
+    }
   });
 }
 
