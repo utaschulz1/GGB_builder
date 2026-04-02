@@ -200,5 +200,4 @@ The recipe frontmatter uses relative image paths (`images/{slug}/hero.jpg`) comp
 
 TODO 
 - Systemprompt in one place only
-- image ordering before grid making: test on phone if this is a browser function. Otherwise upload imgs one by one?
 - calories api instead of model knowledge, red cabbage salad varied between 110 and 200 kcal last time.
