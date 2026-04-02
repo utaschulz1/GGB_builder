@@ -1,0 +1,35 @@
+name = "ggb-builder"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+compatibility_flags = ["nodejs_compat"]
+
+# ── Workflows ──────────────────────────────────────────────────────────────────
+[[workflows]]
+name = "recipe-workflow"
+binding = "RECIPE_WORKFLOW"
+class_name = "RecipeWorkflow"
+
+# ── R2 bucket (temporary image staging) ───────────────────────────────────────
+[[r2_buckets]]
+binding = "R2"
+bucket_name = "ggb-builder"
+
+# ── KV (instanceId ↔ session state cache) ─────────────────────────────────────
+[[kv_namespaces]]
+binding = "KV"
+id = "d5bfcb03cb904767805a65092b8a1e02"
+
+# ── Workers AI ─────────────────────────────────────────────────────────────────
+[ai]
+binding = "AI"
+
+# ── Secrets (set via `wrangler secret put`) ───────────────────────────────────
+# GITHUB_APP_ID          - GitHub App ID (number)
+# GITHUB_APP_PRIVATE_KEY - GitHub App private key (PEM, full content)
+# GITHUB_INSTALLATION_ID - Installation ID for the GGB-pipeline repo
+# GITHUB_REPO_OWNER      - e.g. "yourusername"
+# GITHUB_REPO_NAME       - e.g. "GGB-pipeline"
+
+[vars]
+GITHUB_REPO_OWNER = "utaschulz1"
+GITHUB_REPO_NAME = "GGB-pipeline"

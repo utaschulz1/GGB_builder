@@ -1,0 +1,16 @@
+{
+  "name": "ggb-builder",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "types": "wrangler types",
+    "cf": "wrangler"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250327.0",
+    "typescript": "^5.4.5",
+    "wrangler": "^4.78.0"
+  }
+}
